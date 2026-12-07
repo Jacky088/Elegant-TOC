@@ -229,7 +229,7 @@
 
             // 更新地址栏 Hash 并管理无障碍焦点
             if (window.history && window.history.pushState) {
-                window.history.pushState(null, '', '#' + id);
+                window.history.pushState(null, '', '#' + encodeURIComponent(id));
             }
             if (!target.hasAttribute('tabindex')) {
                 target.setAttribute('tabindex', '-1');
@@ -261,10 +261,10 @@
         });
         if (!targets.length) return;
 
-        var offset = getOffset();
         var currentLink = null;
 
         function updateActive() {
+            var offset = getOffset();
             var active = null;
             var lastAbove = null;
             var viewportTop = offset;

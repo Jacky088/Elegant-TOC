@@ -17,8 +17,6 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
  * 清理单个站点的插件数据
  */
 function elegant_toc_uninstall_site() {
-    global $wpdb;
-
     // 1. 删除插件设置
     delete_option('elegant_toc_options');
 
@@ -34,7 +32,7 @@ function elegant_toc_uninstall_site() {
 
 if (is_multisite()) {
     if (function_exists('get_sites')) {
-        $blog_ids = get_sites(array('fields' => 'ids'));
+        $blog_ids = get_sites(array('fields' => 'ids', 'number' => 0));
     } else {
         global $wpdb;
         $blog_ids = $wpdb->get_col("SELECT blog_id FROM {$wpdb->blogs}");

@@ -4,7 +4,7 @@ Tags: table of contents, toc, outline, 目录
 Requires at least: 5.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.9.1
+Stable tag: 1.9.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,9 +40,16 @@ Elegant TOC 根据文章中的 H2-H6 标题自动生成目录：
 
 = 为什么静态首页不显示目录？ =
 
-插件默认跳过站点首页（含静态首页），即使内容中包含短代码；目录仅在文章/页面等单篇内容中生成。
+插件默认不在站点首页（含静态首页）自动插入目录；如确需在静态首页展示，可在内容中显式插入 `[elegant_toc]` 短代码。
 
 == Changelog ==
+
+= 1.9.2 =
+* 修复：长文本或畸形 HTML 触发 PCRE 回溯上限时可能导致正文丢失的问题
+* 修复：窗口缩放后滚动高亮偏移量未实时同步的问题
+* 修复：后台取消勾选所有文章类型时错误回退默认类型、主题卡片切换边框色丢失、重复短代码残留占位符的问题
+* 加固：抽离后台内联脚本至 assets/admin.js 以兼容 CSP；加强标题 id 清洗与 Hash 编码、Nonce 校验、sanitize_options 入参兜底及多站点卸载上限
+* 完善：后台预览示例文案接入国际化，统一首页短代码说明
 
 = 1.9.1 =
 * 修复：目录列表滚动定位偏移（offsetTop 相对面板而非列表，长目录回滚时高亮项可能滚出可视区）
@@ -60,6 +67,9 @@ Elegant TOC 根据文章中的 H2-H6 标题自动生成目录：
 * 深色模式适配、毛玻璃增强与多项性能优化
 
 == Upgrade Notice ==
+
+= 1.9.2 =
+修复多项边界问题并加强安全与 CSP 兼容性。
 
 = 1.9.1 =
 修复长目录滚动定位与后台样式缓存问题，增强无障碍支持与移动端性能。

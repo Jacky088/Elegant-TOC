@@ -3,7 +3,7 @@
  * Plugin Name: Elegant TOC
  * Plugin URI: https://github.com/Jacky088/Elegant-TOC
  * Description: 优雅的文章目录插件，自动生成美观的文章目录，支持平滑滚动和高亮显示
- * Version: 1.9.1
+ * Version: 1.9.2
  * Author: 木木
  * Author URI: https://github.com/Jacky088/Elegant-TOC
  * License: GPL v2 or later
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
 
 class Elegant_TOC {
     private static $instance = null;
-    const VERSION = '1.9.1';
+    const VERSION = '1.9.2';
 
     /** 惰性计算的资源版本号缓存（key 为 assets/ 下的文件名） */
     private $asset_vers = array();
@@ -117,6 +117,10 @@ class Elegant_TOC {
         }
         wp_enqueue_style('elegant-toc-admin', plugins_url('assets/admin.css', __FILE__), array(), $this->asset_ver('admin.css'));
         wp_enqueue_style('elegant-toc', plugins_url('assets/style.css', __FILE__), array(), $this->asset_ver('style.css'));
+        wp_enqueue_script('elegant-toc-admin', plugins_url('assets/admin.js', __FILE__), array(), $this->asset_ver('admin.js'), true);
+        wp_localize_script('elegant-toc-admin', 'elegantTocAdmin', array(
+            'confirmReset' => __('确定要将所有设置恢复为默认值吗？点击保存后生效。', 'elegant-toc'),
+        ));
     }
 
     private function should_load_on_page() {
@@ -160,7 +164,7 @@ class Elegant_TOC {
 
     private function get_supported_post_types() {
         $options = $this->get_options();
-        $post_types = !empty($options['post_types']) ? $options['post_types'] : array('post', 'page');
+        $post_types = (isset($options['post_types']) && is_array($options['post_types'])) ? $options['post_types'] : array('post', 'page');
         return (array) apply_filters('elegant_toc_post_types', $post_types);
     }
 
@@ -306,7 +310,9 @@ class Elegant_TOC {
             // 兜底：若占位符被其他过滤器移除，则放到内容开头
             return $toc . $content;
         }
-        return substr_replace($content, $toc, $pos, strlen($placeholder));
+        $replaced = substr_replace($content, $toc, $pos, strlen($placeholder));
+        // 清理同一篇文章中可能存在的其余重复短代码占位符
+        return str_replace($placeholder, '', $replaced);
     }
 
     private function get_options() {
@@ -362,6 +368,10 @@ class Elegant_TOC {
             return $placeholder;
         }, $content);
 
+        if ($masked_content === null) {
+            return array('headings' => array(), 'content' => $content);
+        }
+
         $pattern    = '/<(h[2-6])(\s[^>]*)?>(.*?)<\/\1>/is';
         $levels_map = array_flip($levels);
 
@@ -379,7 +389,14 @@ class Elegant_TOC {
             $level = intval(substr($tag, 1));
 
             if (preg_match('/\sid=(["\'])([^"\']+)\1/i', $attrs, $im)) {
-                $id = $im[2];
+                $raw_id       = $im[2];
+                $sanitized_id = trim(sanitize_text_field($raw_id));
+                if ($sanitized_id === '') {
+                    $id = $this->unique_id($text, $used_ids);
+                } else {
+                    $id = $sanitized_id;
+                }
+                $needs_attr_update = ($id !== $raw_id);
                 // 原生 id 冲突时追加后缀，避免锚点重复导致跳转与高亮错乱
                 if (isset($used_ids[$id])) {
                     $base = $id;
@@ -388,6 +405,9 @@ class Elegant_TOC {
                         $id = $base . '-' . $n;
                         $n++;
                     } while (isset($used_ids[$id]));
+                    $needs_attr_update = true;
+                }
+                if ($needs_attr_update) {
                     // 必须用回调替换而非替换串：$id 来自文章内容，若含 $ 或 \
                     // 会被 preg_replace 当作反向引用解释，产出畸形 id 且与目录 href 不一致
                     $attrs = preg_replace_callback(
@@ -422,6 +442,10 @@ class Elegant_TOC {
 
             return '<' . $tag . $attrs . '>' . $inner . '</' . $tag . '>';
         }, $masked_content);
+
+        if ($annotated_content === null) {
+            return array('headings' => array(), 'content' => $content);
+        }
 
         // 还原之前屏蔽的代码块
         if (!empty($code_blocks)) {
@@ -562,7 +586,7 @@ class Elegant_TOC {
         if (!isset($_POST['elegant_toc_meta_box_nonce'])) {
             return;
         }
-        if (!wp_verify_nonce(wp_unslash($_POST['elegant_toc_meta_box_nonce']), 'elegant_toc_meta_box')) {
+        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['elegant_toc_meta_box_nonce'])), 'elegant_toc_meta_box')) {
             return;
         }
         if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
@@ -634,6 +658,9 @@ class Elegant_TOC {
      * 选项清理/验证回调
      */
     public function sanitize_options($input) {
+        if (!is_array($input)) {
+            $input = array();
+        }
         $clean = array();
         $clean['enabled'] = !empty($input['enabled']);
         $clean['min_headings']  = max(1, min(10, intval(isset($input['min_headings']) ? $input['min_headings'] : 3)));
